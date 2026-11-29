@@ -143,7 +143,7 @@ class Run:
         self.call("tools/phase13_error_analysis.py")
 
     def report(self):
-        import report_assets, reproduce_report
+        import report_assets
         out = os.path.join(self.work, "outputs")
         shutil.rmtree(out, ignore_errors=True)
         report_assets.build(self.repo, out)
