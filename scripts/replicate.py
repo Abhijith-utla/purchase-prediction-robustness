@@ -151,41 +151,14 @@ class Run:
         if self.a.synthetic:
             print("   synthetic data: no comparison with the published results")
             return
-        new = json.load(open(self.p("results/final_scores/final_results.json")))
-        old = json.load(open(os.path.join(ROOT, "results/final_scores/final_results.json")))
-        count, worst, other = compare_json(old, new)
-        print(f"   held-out results: {count} numbers compared, largest absolute difference {worst:.3g}, "
-              f"{len(other)} non-numeric differences" + (f" (first: {other[:3]})" if other else ""))
-        for name, ok, detail in reproduce_report.compare(out):
-            print(f"   {'SAME ' if ok else 'DIFF '} {name}")
+        import compare_run
+        print("   comparison with the original records:")
+        compare_run.run(self.work)
 
 
 def get_sha(path):
     import hashlib
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
-
-
-def compare_json(old, new, skip=("runtime_s",)):
-    """Return (numbers compared, largest absolute difference, other differences)."""
-    count, worst, other = 0, 0.0, []
-
-    def walk(a, b, where):
-        nonlocal count, worst
-        if isinstance(a, dict) and isinstance(b, dict):
-            for k in sorted(set(a) | set(b)):
-                if k not in skip:
-                    walk(a.get(k), b.get(k), f"{where}/{k}")
-        elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
-            for i, (x, y) in enumerate(zip(a, b)):
-                walk(x, y, f"{where}/{i}")
-        elif all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (a, b)):
-            count += 1
-            worst = max(worst, abs(a - b))
-        elif a != b:
-            other.append(where)
-
-    walk(old, new, "")
-    return count, worst, other
 
 
 def main():

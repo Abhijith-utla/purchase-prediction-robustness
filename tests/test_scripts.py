@@ -1,12 +1,14 @@
 """Tests for the scripts added for reproduction. Synthetic data only."""
-import csv, hashlib, io, os, shutil, subprocess, sys, tempfile, unittest, zipfile
+import copy, csv, hashlib, io, json, os, shutil, subprocess, sys, tempfile, unittest, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "scripts"), os.path.join(ROOT, "tools")]
+import compare_run
 import get_data
 import make_synthetic_data
 import public_split
-import replicate
+import run_tests
+import validate_manifest
 
 
 def csv_bytes(n):
@@ -69,9 +71,46 @@ class DataCheck(unittest.TestCase):
 
 class ResultComparison(unittest.TestCase):
     def test_reports_numeric_and_text_differences(self):
-        count, worst, other = replicate.compare_json({"a": [1.0, 2.0], "b": "x", "runtime_s": 1},
-                                                     {"a": [1.0, 2.5], "b": "y", "runtime_s": 9})
+        count, worst, other = compare_run.compare_json({"a": [1.0, 2.0], "b": "x", "runtime_s": 1},
+                                                       {"a": [1.0, 2.5], "b": "y", "runtime_s": 9})
         self.assertEqual((count, worst, other), (2, 0.5, ["/b"]))
+
+    def test_reports_missing_values_and_undefined_numbers(self):
+        nan = float("nan")
+        self.assertEqual(compare_run.compare_json({"a": nan, "b": nan}, {"a": nan, "b": 1.0})[2], ["/b"])
+        self.assertEqual(compare_run.compare_json({"a": 1.0}, {})[2], ["/a"])
+
+    def test_hash_maps_count_missing_and_changed_entries(self):
+        same, total, differing = compare_run.hash_map({"x": "1", "y": "2", "z": "3"}, {"x": "1", "y": "9", "w": "4"})
+        self.assertEqual((same, total, differing), (1, 4, ["w", "y", "z"]))
+
+
+class FreezeRecord(unittest.TestCase):
+    """Integrity checks that must pass on any machine. The environment comparison is a separate audit:
+    python scripts/run_tests.py --environment-audit"""
+    PATH = os.path.join(ROOT, "phases/07/freeze_record.json")
+
+    def test_frozen_files_and_decisions_match_the_record(self):
+        errors = validate_manifest.freeze_checks(self.PATH)
+        self.assertEqual([e for e in errors if not run_tests.is_environment(e)], [])
+
+    def test_edited_fingerprints_are_detected(self):
+        with open(self.PATH) as f:
+            record = json.load(f)
+        with tempfile.TemporaryDirectory() as d:
+            for key, word in (("pip_freeze_sha256", "pip freeze"), ("frozen_decisions_sha256", "decision")):
+                bad = copy.deepcopy(record)
+                bad[key] = "0" * 64
+                path = os.path.join(d, "record.json")
+                with open(path, "w") as f:
+                    json.dump(bad, f)
+                self.assertTrue(any(word in e for e in validate_manifest.freeze_checks(path)), key)
+            bad = copy.deepcopy(record)
+            bad["files_sha256"]["configs/protocol_v1.json"] = "0" * 64
+            with open(path, "w") as f:
+                json.dump(bad, f)
+            errors = validate_manifest.freeze_checks(path)
+            self.assertTrue(any("files changed" in e and not run_tests.is_environment(e) for e in errors), errors)
 
 
 if __name__ == "__main__":
