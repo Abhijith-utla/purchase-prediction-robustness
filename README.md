@@ -106,4 +106,4 @@ references/  bibliography
 
 Built with the libraries listed above. Bibliography: `references/references.bib`.
 
-**AI assistance:** ChatGPT helped with prior research, experiment ideas and report wording. A deep-research tool informed early planning. Claude Code drafted research notes, protocol and statistical plan, wrote code and tests, ran experiments, analyses and the verification rerun, and produced tables, figures and documentation, including this README. Gemini Code Assist was active in the editor early on. The author set the question and scope, approved each stage, held the test data and ran the final evaluation.
+**AI assistance:** ChatGPT helped with prior research, experiment ideas and report wording. Claude Code drafted research notes, protocol and statistical plan, wrote code and tests, ran experiments, analyses and the verification rerun, and produced tables, figures and documentation, including this README. The author set the question and scope, approved each stage, held the test data and ran the final evaluation.
