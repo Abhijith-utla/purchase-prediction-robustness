@@ -16,7 +16,7 @@ Do purchase prediction models keep their performance and ranking when behavioral
 
 ## Installation
 
-Tested with Python 3.10.0 on macOS 26.7 (Apple M3). Other systems and Python versions are untested. On macOS, XGBoost needs the OpenMP runtime.
+Tested with Python 3.10.0 on macOS 26.7 (Apple M3, 16 GB). Other systems and Python versions are untested. On macOS, XGBoost needs the OpenMP runtime (tested with libomp 23.1.1).
 
 ```bash
 brew install libomp
@@ -39,26 +39,26 @@ This saves `data/raw/online_shoppers_intention.csv` after checking its columns, 
 
 ## Reproducing the results
 
-### A. Tables and figures from saved results (a few seconds, no data needed)
+### A. Regenerate tables and figures from saved results (under a minute, no data needed)
 
 ```bash
 python scripts/reproduce_report.py
 ```
 
-Checks code and result hashes, writes the report's 13 tables and 2 figures (numbered as in the report) to `outputs/report/`, and compares them with `results/published/`. It does **not** retrain or re-evaluate models.
+Checks code and result hashes, writes the report's 13 tables and 2 figures (numbered as in the report) to `outputs/report/`, and compares them with `results/published/`. It does **not** retrain or evaluate any model.
 
-### B. Full experiment from the public data (estimated 30 minutes)
+### B. Rerun the full experiment from the public data (about an hour)
 
 ```bash
 python scripts/get_data.py
 python scripts/replicate.py --workers 6
 ```
 
-Rebuilds the original split (checked against recorded hashes), runs selection, nested cross-validation and refits (2,166 experiments), locks the pipelines, writes and commits 1,440 prediction files, scores them once and rebuilds tables and figures in `replication/outputs/`, printing differences from published values. `--stop-after develop` skips test evaluation.
+Rebuilds the split, runs 2,166 development experiments, scores 1,440 prediction files, rebuilds tables and figures, and compares them with the original records. Completed steps are skipped on a rerun; delete `replication/` to start over. Ignore messages about a "vault" from the original tools.
 
-Estimate from the original run (8-core M3, 16 GB): development 22 minutes, prediction 1, scoring 5.
+Outputs: tables and figures in `replication/outputs/`, held-out results in `replication/repo/results/final_scores/`, comparison in `replication/comparison.json` (repeat with `python scripts/compare_run.py`).
 
-**Status:** workflow B has run end to end on synthetic data only. It is separate from the original one-time evaluation, whose held-out files are not distributed.
+**Verified on 28–29 November 2026** on the real dataset in a fresh clone (code of commit `ee183ba`): all 18 comparisons with the original run were exact, including the split, all development outputs, fitted pipelines, thresholds, masks, predictions, held-out metrics and intervals (difference 0), hypothesis decisions, 13 tables and 2 figures. It took 62 minutes with 6 workers.
 
 ### Tests
 
@@ -66,7 +66,11 @@ Estimate from the original run (8-core M3, 16 GB): development 22 minutes, predi
 python scripts/run_tests.py
 ```
 
-Tests use synthetic data (four to six minutes). One check of the installed-package record is expected to fail outside the original development environment.
+Synthetic data, about seven minutes: **128 passed, 0 failed, 1 skipped**. The skipped test requires the original machine's exact package list; frozen-file checks still run. To see the difference (exit status 1):
+
+```bash
+python scripts/run_tests.py --environment-audit
+```
 
 ## Experimental configuration
 
@@ -96,10 +100,10 @@ references/  bibliography
 ## Limitations and attribution
 
 - One dataset, split and training seed; simulated test-time missingness.
-- Checked on one computer. Fitted models and predictions are not included.
-- Held-out metrics were not independently recomputed.
+- The rerun used the same code, computer and test sessions as the study. It shows repeatability; it is not new evidence or an independent check of the metric code. Other systems may differ numerically.
+- Fitted models and predictions are not stored; workflow B regenerates them.
 - Before the split, an editor assistant's log captured the raw file; it was deleted, and whether it left the computer is unknown.
 
 Built with the libraries listed above. Bibliography: `references/references.bib`.
 
-**AI assistance:** ChatGPT helped with prior research, experiment ideas and report wording. A deep-research tool informed early planning. Claude Code drafted research notes, protocol and statistical plan, wrote code and tests, ran experiments and analyses, and produced tables, figures and documentation, including this README. Gemini Code Assist was active in the editor early on. The author set the question and scope, approved each stage, held the test data and ran the final evaluation.
+**AI assistance:** ChatGPT helped with prior research, experiment ideas and report wording. A deep-research tool informed early planning. Claude Code drafted research notes, protocol and statistical plan, wrote code and tests, ran experiments, analyses and the verification rerun, and produced tables, figures and documentation, including this README. Gemini Code Assist was active in the editor early on. The author set the question and scope, approved each stage, held the test data and ran the final evaluation.
