@@ -81,7 +81,8 @@ Tests use synthetic data (four to six minutes). One check of the installed-packa
 
 ```text
 configs/     search space, masking and statistics settings
-src/         preprocessing, models, masking, statistics, scoring
+src/         ospi_pipeline.py (preprocessing, models), ospi_corruption.py (masking),
+             ospi_stats.py (AP, bootstrap, tests), ospi_analysis.py (held-out evaluation)
 scripts/     commands described above
 tools/       original pipeline steps, called by scripts/replicate.py
 tests/       synthetic-data tests

@@ -3,7 +3,7 @@
 Every printed number is read from a result file and written to values.csv with its source.
 Captions are not generated.
 """
-import csv, json, os, sys
+import csv, json, os
 
 import matplotlib
 import numpy as np
