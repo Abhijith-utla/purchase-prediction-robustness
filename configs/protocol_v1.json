@@ -1,0 +1,89 @@
+{
+ "protocol_id": "OSPI-RANK-PERSISTENCE-v1",
+ "status": "FROZEN_PHASE07_PENDING_HUMAN_APPROVAL",
+ "freeze_stage": "1 of 3: methodological freeze (Phase 07). Stage 2 = Phase 08 development execution; stage 3 = final execution lock before any test access (phases/06/freeze_sequence.md)",
+ "authority": "This file, the three referenced configuration files, the source modules and phases/07/protocol.md. In a conflict the machine-readable files win, then protocol.md; earlier phase reports are history.",
+ "references": {
+  "search_space": "configs/phase04_search_space.json",
+  "corruption": "configs/phase05_corruption.json",
+  "statistics": "configs/phase06_statistics.json",
+  "split_manifest": "data/splits/split_manifest.csv",
+  "split_meta": "data/splits/split_meta.json",
+  "code": ["src/ospi_pipeline.py", "src/ospi_corruption.py", "src/ospi_stats.py", "src/ospi_runner.py", "tools/ospi_canon.py", "tools/build_manifest.py", "tools/validate_manifest.py", "tools/run_logged.py"],
+  "docs": ["phases/07/protocol.md", "phases/06/statistical_analysis_plan.md", "phases/06/hypothesis_contrast_matrix.md", "phases/06/metric_definitions.md", "phases/06/uncertainty_methodology.md", "phases/06/freeze_sequence.md", "phases/05/corruption_methodology.md", "phases/05/mask_schema.md", "phases/02/hypotheses.md"]
+ },
+ "design": {
+  "panels": ["NPV", "FULL"],
+  "models": ["dummy", "lr", "rf", "xgb"],
+  "learned_models": ["lr", "rf", "xgb"],
+  "treatments": {"base": "training-fold mean/mode imputation (primary, all models)", "s1": "native NaN (rf, xgb), appendix", "s2": "training-fold median/mode fill (lr, rf, xgb), appendix"},
+  "treatment_models": {"base": ["dummy", "lr", "rf", "xgb"], "s1": ["rf", "xgb"], "s2": ["lr", "rf", "xgb"]},
+  "folds": 5,
+  "n_configs_per_learned_model": 12,
+  "model_seed": 42,
+  "search_seed": 42,
+  "pairs": [["lr", "rf"], ["lr", "xgb"], ["rf", "xgb"]],
+  "pair_orientation": "fixed in Phase 08 from nested-CV pooled outer-fold clean AP on NPV (higher AP = a); recorded before the lock",
+  "h5_adaptation": "OMITTED from the confirmatory study"
+ },
+ "conditions": {
+  "clean": "clean",
+  "random_levels_nonzero": [0.05, 0.1, 0.2, 0.4],
+  "random_seed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  "group_outages": {"NPV": ["counts", "durations", "analytics_bounce_exit"], "FULL": ["counts", "durations", "analytics_bounce_exit", "pagevalues"]},
+  "o1_sizes": {"NPV": [3, 2], "FULL": [3, 2, 1]},
+  "o1_counts": {"NPV": {"3": 56, "2": 28}, "FULL": {"3": 84, "2": 36, "1": 9}},
+  "primary_NPV": ["clean", "rand:0.20:s00..s09", "group:counts", "group:durations", "group:analytics_bounce_exit"],
+  "tiers": {
+   "core": "NPV panel, base treatment, all 4 models: clean + rand 0.20 (10 draws) + 3 group outages = 14 conditions",
+   "secondary": "base treatment, all 4 models: NPV rand 0.05/0.10/0.40 (30 conditions); FULL panel all 45 conditions (clean, 40 random, 4 groups)",
+   "appendix": "S1 (rf, xgb) and S2 (lr, rf, xgb) on both panels, 44 (NPV) / 45 (FULL) conditions each; O1 enumerated subsets for lr, rf, xgb (84 NPV, 129 FULL)"
+  }
+ },
+ "expected_counts": {
+  "final_prediction_artifacts": {"core": 56, "secondary": 300, "appendix": 1084, "total": 1440},
+  "final_refits": {"base": 8, "s1": 4, "s2": 6, "total": 18},
+  "selection_fits": {"per_panel": 185, "total": 370},
+  "selection_decisions": 8,
+  "nested_inner_fits": {"full_design": 1440, "npv_only_fallback": 720},
+  "nested_outer_refits": {"full_design": 40, "npv_only_fallback": 20},
+  "dev_pilot_predictions": {"NPV_mandatory": 280, "FULL_optional": 300},
+  "thresholds": 8,
+  "orientation": 1,
+  "precision_analysis": 1,
+  "training_seed_diagnostic_optional": 100
+ },
+ "development_plan": {
+  "data": "data/development/dev.csv only (9,864 rows, 5 registered folds from split_manifest.csv); every script asserts row_id in the dev partition and verifies dev_csv_sha256 and manifest_sha256 against split_meta.json",
+  "selection": "per (model, panel): 12 configs x 5 folds; criterion float64 mean of per-fold clean AP; exact ties -> lower complexity -> earlier config; predictions of every fold stored",
+  "nested_cv": "outer = the 5 registered folds; inner = the other 4 folds (12 configs); outer model refit on the 4 outer-training folds with the inner-selected config; pooled outer clean AP gives pair orientation; optimism computed both ways",
+  "fallback": "only by a human-recorded decision: nested CV on the NPV panel only (720 inner fits, 20 outer refits), all three learned models alike; FULL-panel orientation reuses NPV; FULL selection-CV numbers labelled selection-biased",
+  "thresholds": "learned models: F1-maximising threshold on pooled stage-1 OOF predictions of the selected config (ties -> larger threshold); Dummy: predefined threshold 0.0 (always positive); fixed under corruption; never derived from test predictions",
+  "final_refit": "selected config refit on all 9,864 development rows, model_seed 42, preprocessing fitted on all development rows; S1/S2 reuse selected hyperparameters",
+  "permitted_pilots": ["corruption machinery checks on development folds (nested outer-fold models, NPV, 14 conditions)", "development-only precision analysis (smallest resolvable paired difference; may not change margins, conditions or rules)", "optional training-seed diagnostic (rf, xgb; seeds 1001..1005)", "synthetic unit tests"],
+  "forbidden": ["any access to protected test features or labels", "changing margins, conditions, levels, seeds, search spaces or rules after seeing any corrupted-condition model result", "selecting on corrupted-condition metrics", "regenerating masks inside a bootstrap"],
+  "failed_fit": "exception or non-finite predictions = FAILED (logged, excluded from selection, never imputed); all configs of a (model, panel) failed -> stop and report; ConvergenceWarning logged, not a failure",
+  "missing_result": "an expected experiment id without a DONE ledger entry and a hash-verified artifact is MISSING; mandatory tiers must have zero MISSING/FAILED before the lock; appendix gaps are reported as gaps, never imputed or silently dropped",
+  "verification": ["pipeline fitted on training rows only (statistics of a refit on training rows must equal the stored ones)", "predictions finite, in [0,1], row_id set equals the evaluated id set, artifact sha256 recorded", "S1/S2 clean predictions compared with the primary pipeline; differences reported", "masks: fingerprint, realized counts, order/id alignment"]
+ },
+ "execution": {
+  "max_workers": 6,
+  "threads_per_worker": 1,
+  "env": {"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "VECLIB_MAXIMUM_THREADS": "1"},
+  "priority": ["selection (NPV first)", "nested CV (NPV first)", "final refits", "dev pilot NPV", "orientation, thresholds, precision analysis", "dev pilot FULL", "training-seed diagnostic"],
+  "cache_key": "sha256 of canonical JSON of {task spec_sha256, train row_id-set sha256, code sha256, dependency versions, dataset and split hashes}; a cached artifact is reused only if every component matches and its own sha256 verifies",
+  "ledger": "results/ledger/<name>.jsonl: append-only, one JSON object per attempt (exp_id, status DONE|FAILED, started, ended, artifact sha256, error); the latest entry wins",
+  "logging": "every run through tools/run_logged.py (complete logs, true exit codes)",
+  "ai_calls": "none during routine computation"
+ },
+ "artifact_schemas": {
+  "prediction_npz": {"keys": ["row_id:int64[n]", "score:float64[n]"], "invariants": ["finite", "0<=score<=1", "row_id unique and equal to the evaluated id set", "no label column"], "note": "one artifact per mask draw"},
+  "mask_record": {"fields": ["condition_id", "panel", "n_rows", "rid_sha256", "fingerprint", "masked_per_column", "realized_fraction"]},
+  "interval_table": {"fields": ["family", "pair", "condition", "hat", "lo", "hi", "critical", "n_valid_replicates", "class"], "rule": "point estimates and endpoints are always stored with the class label"}
+ },
+ "integrity": {
+  "test_access_authorized": false,
+  "protected_inputs_forbidden_until_lock": ["data/protected/", "vault"],
+  "raw_data_sha256": "b3055ee355f59134d851d32641183cb4a8b45def7124d2f50442a042f358e0d9"
+ }
+}

@@ -1,0 +1,214 @@
+{
+ "status": "FROZEN_PHASE07_PENDING_HUMAN_APPROVAL",
+ "note": "Margins are FIXED practical margins (D-0077), not derived from uncertainty and not revisable from development evidence; development-only SEs only describe what can be resolved. No OSPI model output and no test data informed any setting.",
+ "primary_metric": {
+  "name": "average_precision",
+  "implementation": "src/ospi_stats.py::average_precision == sklearn.metrics.average_precision_score (step-wise, tie-collapsed, no interpolation); never trapezoidal PR-AUC"
+ },
+ "secondary_metrics": [
+  "roc_auc",
+  "f1",
+  "precision",
+  "recall",
+  "balanced_accuracy",
+  "accuracy"
+ ],
+ "stages": {
+  "1_development_model_selection": "12 configs x 5 development folds per (model, panel); criterion = float64 mean of per-fold clean AP; exact-tie complexity rule",
+  "2_exploratory_development_evaluation": "nested CV (outer = the 5 existing folds; inner = other 4 folds) and development-fold corruption pilots; exploratory, never confirmatory",
+  "3_confirmatory_held_out_evaluation": "one locked batch on the protected test partition after human authorization, using frozen pipelines, thresholds, masks, conditions and this plan"
+ },
+ "final_refit": "selected configuration refit on all 9,864 development rows, model_seed 42; preprocessing fitted on all development rows",
+ "failed_fits": "exception or non-finite predictions = FAILED: logged, excluded from selection, never imputed; all configs failed -> stop and report; ConvergenceWarning is logged, not a failure",
+ "threshold": {
+  "rule": "learned models: maximise F1 over distinct scores of the pooled stage-1 selection-CV out-of-fold predictions of the SELECTED configuration; ties -> larger threshold; fixed under corruption. Limitation: 80% vs 100% training scale shift",
+  "fixed_under_corruption": true,
+  "dummy": "predefined data-independent always-positive rule: threshold 0.0 (every probability score >= 0 is predicted positive); never derived from any predictions, development or test (D-0084)",
+  "dummy_threshold_value": 0.0,
+  "dummy_threshold_data_independent": true
+ },
+ "metric_edge_cases": {
+  "undefined_precision": "0 and flagged",
+  "undefined_recall_or_specificity": "nan -> replicate discarded and counted",
+  "single_class_replicate": "discarded and counted; flag if more than 0.1% of replicates",
+  "non_finite_predictions": "failure, never filled",
+  "relative_degradation_zero_clean_ap": "undefined (nan, counted and flagged) when AP_clean <= 0; never divided",
+  "input_validation": "labels binary 0/1 and one-dimensional; scores one-dimensional, finite, matching length; weights finite, non-negative, matching shape, every row with positive total (zero entries are legitimate bootstrap multiplicities)"
+ },
+ "degradation_definitions": {
+  "absolute": "Delta_m(c) = AP_m(clean) - AP_m(c)",
+  "relative": "Delta_m(c) / AP_m(clean)",
+  "retained_fraction": "(AP_c - pi_eval) / (AP_clean - pi_eval), reported only if AP_clean - pi_eval >= 0.05 in the replicate; pi_eval = prevalence of the evaluated (resampled) sample; not clipped",
+  "paired_difference": "D_ab(c) = AP_a(c) - AP_b(c)",
+  "paired_change_contrast": "C_ab(c) = D_ab(c) - D_ab(clean) = Delta_b(c) - Delta_a(c)"
+ },
+ "pairs": {
+  "models": [
+   "lr",
+   "rf",
+   "xgb"
+  ],
+  "orientation": "for each pair the model with the higher exploratory development-evaluation (nested CV pooled outer-fold) clean AP is 'a'; fixed before test access and recorded"
+ },
+ "resampling": {
+  "unit": "duplicate group (group_id of the registered canonical 16-predictor key), cluster bootstrap",
+  "B": 5000,
+  "weights_seed": 1,
+  "draw_seed": 1,
+  "streams": {
+   "weights": 6001,
+   "draws": 6002
+  },
+  "single_class_replicates": "discard and count",
+  "random_masking_statistic": "mean over the 10 stored mask draws of per-draw AP",
+  "mask_draw_treatment": "draws are a sample from the mask distribution; primary interval = two-way (sessions x draws resampled jointly, same draws for all levels/models/panels in a replicate); diagnostics: session-only (masks fixed) and mask-only (sessions fixed)",
+  "deterministic_conditions": "group outages and clean: session resampling only",
+  "masks_regenerated_in_bootstrap": false,
+  "cross_panel": "same weight matrix and draw indices for FULL and NPV",
+  "interpretation": "duplicate-group cluster bootstrap and two-way (sessions x mask draws) resampling with max-t intervals are APPROXIMATE inference procedures conditional on the fitted pipelines and the observed design; no conservative-coverage guarantee is claimed; session-only intervals are conditional on the ten stored masks; the two-way interval adds approximate mask-draw uncertainty (10 draws); model-training variability is separate and not resampled",
+  "bootstrap_validity": {
+   "min_valid_fraction": 0.95,
+   "min_valid_absolute": 1000,
+   "dropped_replicate": "UserWarning, counted and reported",
+   "below_minimum": "BootstrapFailure: analysis stops, no interval is reported",
+   "single_class_replicate": "discarded and counted; flag if > 0.1%; also subject to the minimum above",
+   "implementation": "src/ospi_stats.py check_replicates / max_t_intervals"
+  }
+ },
+ "intervals": {
+  "marginal": "percentile",
+  "simultaneous": "single-step max-t over the family: theta_hat +/- c*se, c = (1-alpha) quantile of max_k |theta*_k - theta_hat_k|/se_k",
+  "zero_variance_contrast": "zero width"
+ },
+ "families": {
+  "H1_confirmatory": {
+   "A_clean_differences": "3 pairs",
+   "B_corrupted_differences": "3 pairs x 4 primary conditions = 12",
+   "C_paired_change_contrasts": "12",
+   "alpha_per_family": 0.016667,
+   "joint": "Bonferroni across the 3 families (0.05/3), max-t within each"
+  },
+  "secondary": {
+   "H2": "same 12 change contrasts, two-sided margin rule",
+   "H3a": "3 models",
+   "H3b": "3 models",
+   "H3c": "45 simultaneous intervals at 0.05: for each of 3 pairs x 5 conditions (clean + 4 primary): D_ab(NPV,c), D_ab(FULL,c) (orientation fixed by the NPV development ordering) and D_ab(FULL,c) - D_ab(NPV,c); 'panel_dependent_ordering' only if both panel-specific intervals are resolved with opposite signs",
+   "alpha_each_family": 0.05,
+   "status": "pre-specified secondary; outside the confirmatory error control"
+  },
+  "exploratory": [
+   "H4",
+   "secondary metrics",
+   "S1",
+   "S2",
+   "O1",
+   "FULL panel curves",
+   "development evaluation"
+  ]
+ },
+ "primary_conditions_NPV": {
+  "random_masking_level": 0.2,
+  "group_outages": [
+   "counts",
+   "durations",
+   "analytics_bounce_exit"
+  ]
+ },
+ "equivalence_rule": "equivalence is established only if the simultaneous interval lies inside (-delta_eq, +delta_eq) (this is also true of a 'negligible_pos' interval, which is the more specific H1 label when 0 < lo and hi < delta_eq); 'equivalent' as an H1 cell/interval class means inside the margin and containing 0; unresolved is never equivalence",
+ "sensitivities": {
+  "S1_native_nan": "separately fitted pipelines (RF, XGBoost); hyperparameters reused from primary selection; clean predictions compared with the primary pipeline",
+  "S2_median_mode_fill": "separately fitted pipelines (LR, RF, XGBoost; Dummy excluded, D-0085); hyperparameters reused; zero-like fill for zero-inflated columns",
+  "O1": "enumerated same-size subsets; descriptive percentile; inference-only on primary pipelines"
+ },
+ "adaptation_H5": "OMITTED from the confirmatory study; may be run only as clearly labeled exploratory development-only work if time allows; no test-partition use",
+ "model_training_variability": "final pipelines fitted once (seed 42); training-seed variability not measured in the confirmatory batch; exploratory development diagnostic: 5 seeds for RF and XGBoost",
+ "optimism": {
+  "definition": "selection-CV AP of the selected configuration minus nested outer AP, computed on both bases: (i) mean of per-fold AP and (ii) pooled out-of-fold AP"
+ },
+ "h1_labels": {
+  "clean_classes": [
+   "meaningful_pos",
+   "resolved_pos_uncertain",
+   "negligible_pos",
+   "equivalent",
+   "unresolved",
+   "negligible_neg",
+   "resolved_neg_uncertain",
+   "meaningful_neg"
+  ],
+  "cell_labels": [
+   "no_claim:<class>",
+   "clean_not_confirmed:<class>",
+   "persisted_meaningful",
+   "persisted_uncertain_magnitude",
+   "persisted_negligible",
+   "equivalent_at_c",
+   "ordering_unresolved_at_c",
+   "reversed_credible_meaningful|negligible|uncertain_magnitude",
+   "opposite_sign_change_unresolved"
+  ],
+  "verdict": {
+   "status": [
+    "falsified",
+    "contradictory",
+    "inconclusive",
+    "supported",
+    "supported_direction_only",
+    "not_supported"
+   ],
+   "scope": [
+    "complete_ordering (all 3 pairs eligible)",
+    "resolved_pairs_only"
+   ],
+   "rule": "pairs unresolved/equivalent/negligible at clean are listed as excluded and never count as evidence for persistence; eligibility must be constant within a pair; reversals credible in direction but practically negligible do not falsify (status not_supported, counted in negligible_reversals)"
+  }
+ },
+ "margins_fixed": {
+  "status": "FIXED practical margins (original design choices; human-approved amendment to the Phase 02 margin-source rule, D-0077); never enlarged by uncertainty",
+  "delta_eq_pairwise_AP": 0.02,
+  "delta_D_differential_degradation": 0.02,
+  "delta_P_pagevalues_meaningful_effect": 0.05,
+  "delta_C_clean_loss_adaptation": "inactive (adaptation omitted from the confirmatory study)",
+  "context": "literature (published RF-vs-XGBoost auPR swings of -0.016..+0.017, Tanvir Tables 5-10) and prevalence (0.155) give context only; they do not validate the thresholds",
+  "precision_analysis": "development-only paired-difference SEs (nested OOF group bootstrap, rescaled to test size) estimate the smallest difference the study can resolve; used for reporting expectations only, never to change margins; if equivalence cannot be established the result is inconclusive"
+ },
+ "nested_cv_fallback": "if compute forces a reduction: nested CV for all three learned models on the NPV (primary) panel only, with the full inner search; FULL-panel pair orientation for H3c reuses the NPV orientation; FULL-panel tuning-CV numbers are labeled selection-biased and are never compared with nested estimates. Selection-biased and nested estimates are never presented as directly comparable; their gap is a diagnostic of selection optimism plus training-size differences (inner fits 3 folds, tuning fits 4, final fit 5), not an exact bias",
+ "training_seed_diagnostic": "OPTIONAL, lowest priority; skipped if time is short",
+ "freeze_sequence": "Phase 07 methodological freeze -> Phase 08 development execution -> final execution lock before any test access (phases/06/freeze_sequence.md)",
+ "complete_ordering_requirement": "all 3 registered model pairs x all 4 primary conditions (12 cells) present; h1_verdict/h1_analysis raise on any missing or extra cell",
+ "result_artifact_requirements": {
+  "H1": "all 27 intervals with point estimates (lo, hat, hi), critical values, valid-replicate counts, cell labels",
+  "H3c": "all 45 intervals: npv/full/contrast x (hat, lo, hi) plus class label, never labels alone",
+  "verdicts": "status, scope, excluded pairs, negligible_reversals, reversal_magnitudes"
+ },
+ "error_analysis": {
+  "decision": "D-0086",
+  "status": "descriptive/exploratory",
+  "slices": [
+   "VisitorType",
+   "Weekend",
+   "SpecialDay>0",
+   "ProductRelated tercile (cutoffs from development rows)",
+   "PageValues==0 (FULL only)"
+  ],
+  "per_slice": [
+   "n",
+   "prevalence",
+   "AP",
+   "recall and precision at the frozen threshold",
+   "cluster-bootstrap interval (descriptive)"
+  ],
+  "under_outage": "score/rank change descriptions for frozen pipelines",
+  "no_model_or_threshold_change": true,
+  "data": "development out-of-fold predictions first; test predictions only after the reveal and then labelled exploratory"
+ },
+ "superseded_inactive": [
+  "D-0070 (provisional margins)",
+  "D-0075 (max(0.02, 2xSE) margin source)"
+ ],
+ "complete_ordering_grid": {
+  "pairs": 3,
+  "primary_conditions": 4
+ },
+ "post_pilot_rule": "After the Phase 08 development pilots produce corrupted-condition results, protocol deviations are allowed only for implementation bugs, must be logged in registers/decisions.csv and human-approved, and may not change margins, conditions, levels, seeds, search spaces or the H1/H3 rules"
+}

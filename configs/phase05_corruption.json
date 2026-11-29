@@ -1,0 +1,181 @@
+{
+ "status": "FROZEN_PHASE07_PENDING_HUMAN_APPROVAL",
+ "note": "Chosen from dataset semantics and the registered design; no model was evaluated under any corruption when these values were fixed. No condition may be added, dropped or re-leveled after any model evaluation on masked data.",
+ "root_seed": 42,
+ "streams": {
+  "random_cell_mask": 1,
+  "random_feature_subset": 2,
+  "train_augmentation": 3
+ },
+ "random_cell_masking": {
+  "levels": [
+   0.0,
+   0.05,
+   0.1,
+   0.2,
+   0.4
+  ],
+  "n_seeds_per_nonzero_level": 10,
+  "seed_indices": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "denominator": "eligible behavioral cells of the evaluated rows: n_rows x |eligible features of the panel|; exact per-column count m = floor(rho*n_rows + 0.5)",
+  "nested_across_levels": true,
+  "mechanism": "MCAR-style uniform sampling without replacement, exact per-column count; independent of feature values and labels; indicators within a column are not independent Bernoulli variables"
+ },
+ "behavioral_features_canonical_order": [
+  "Administrative",
+  "Administrative_Duration",
+  "Informational",
+  "Informational_Duration",
+  "ProductRelated",
+  "ProductRelated_Duration",
+  "BounceRates",
+  "ExitRates",
+  "PageValues"
+ ],
+ "never_masked": [
+  "SpecialDay",
+  "Month",
+  "Weekend",
+  "VisitorType",
+  "OperatingSystems",
+  "Browser",
+  "Region",
+  "TrafficType"
+ ],
+ "panels": {
+  "NPV": {
+   "eligible": [
+    "Administrative",
+    "Administrative_Duration",
+    "Informational",
+    "Informational_Duration",
+    "ProductRelated",
+    "ProductRelated_Duration",
+    "BounceRates",
+    "ExitRates"
+   ],
+   "n_predictors": 16
+  },
+  "FULL": {
+   "eligible": [
+    "Administrative",
+    "Administrative_Duration",
+    "Informational",
+    "Informational_Duration",
+    "ProductRelated",
+    "ProductRelated_Duration",
+    "BounceRates",
+    "ExitRates",
+    "PageValues"
+   ],
+   "n_predictors": 17
+  }
+ },
+ "group_outages": {
+  "counts": [
+   "Administrative",
+   "Informational",
+   "ProductRelated"
+  ],
+  "durations": [
+   "Administrative_Duration",
+   "Informational_Duration",
+   "ProductRelated_Duration"
+  ],
+  "analytics_bounce_exit": [
+   "BounceRates",
+   "ExitRates"
+  ],
+  "pagevalues": [
+   "PageValues"
+  ]
+ },
+ "group_outage_panels": {
+  "counts": [
+   "NPV",
+   "FULL"
+  ],
+  "durations": [
+   "NPV",
+   "FULL"
+  ],
+  "analytics_bounce_exit": [
+   "NPV",
+   "FULL"
+  ],
+  "pagevalues": [
+   "FULL"
+  ]
+ },
+ "primary_conditions_for_H1": {
+  "panel": "NPV",
+  "random_cell_masking_level": 0.2,
+  "group_outages": [
+   "counts",
+   "durations",
+   "analytics_bounce_exit"
+  ]
+ },
+ "sensitivities": {
+  "S1_native_nan": {
+   "models": [
+    "rf",
+    "xgb"
+   ],
+   "decision": "INCLUDE (appendix)",
+   "note": "separately fitted native-NaN pipeline (RF, XGBoost); nominal cells are never masked"
+  },
+  "S2_median_mode_fill": {
+   "models": [
+    "lr",
+    "rf",
+    "xgb"
+   ],
+   "decision": "INCLUDE (appendix)",
+   "note": "training-fold median (numeric) instead of mean; the median is 0 for zero-inflated columns, so this is a zero-like fill sensitivity, not a neutral one; replaces the earlier S2 candidate (impute after transform), dropped; requires a separately fitted pipeline (imputer fitted on training data) Dummy excluded (D-0085): it ignores features."
+  },
+  "O1_matched_random_feature_subset_outage": {
+   "decision": "INCLUDE (appendix); full enumeration of all same-size eligible subsets replaces ten random draws (D-0063)",
+   "sizes": [
+    3,
+    2,
+    1
+   ],
+   "counts": {
+    "NPV": {
+     "3": 56,
+     "2": 28
+    },
+    "FULL": {
+     "3": 84,
+     "2": 36,
+     "1": 9
+    }
+   },
+   "note": "descriptive comparison distribution; not evidence that semantic coherence alone causes degradation"
+  }
+ },
+ "optional_adaptation_H5": {
+  "decision": "OMITTED from the confirmatory study (Phase 02/06); not part of the frozen protocol; any later use is exploratory and separately registered",
+  "training_masks_seed_indices": "1000..1009 (disjoint from evaluation seeds)",
+  "equal_exposure_control": "non-adapted arm trains on the same number of rows (clean copy duplicated) and receives the same hyperparameter budget",
+  "levels_sampled_per_row": [
+   0.05,
+   0.1,
+   0.2,
+   0.4
+  ],
+  "mask_indicator": false
+ }
+}

@@ -1,0 +1,16 @@
+# Safe failure and recovery procedure (cannot be used to tune against test outcomes)
+
+Principle: the only information that flows from the test labels to the project is the registered aggregate output of the frozen scorer. Predictions are immutable once committed; tooling may be repaired only for defects that do not change any registered computation, and every repair is logged and human-approved.
+
+| Where it fails | Labels touched? | What happens | Allowed recovery |
+|---|---|---|---|
+| Lock verification (any hash mismatch) | no | runner/scorer/authorization refuse | restore the file that changed (git) or, if the change is intentional, build a new lock and log a deviation; no new authorization is implied (authorization is bound to the lock hash) |
+| Test-feature export (hash, schema, ids, order) | no | runner refuses | re-export from the vault; never edit the file; if the vault file itself differs from the registered hash, stop and report |
+| Prediction batch (crash, invalid prediction) | no | no commitment is written; the ledger resumes only hash-verified work | fix infrastructure defects (log it; the lock is rebuilt if a locked file changed), rerun; the deterministic ledger skips completed artifacts. Never change a model, threshold, mask rule or condition |
+| Commitment/git checkpoint | no | scorer refuses until `results/final_predictions/COMMITMENT.json` is committed and the directory is clean | commit; do not regenerate predictions |
+| Scorer fails BEFORE reading labels (verification) | no | nothing is written | as above |
+| Scorer fails AFTER `REVEAL_STARTED.json` is written | possibly | the marker blocks any new prediction creation permanently; the attempt is logged (`attempts.jsonl`); no result files exist | only a genuine **scorer-tooling defect** (for example an I/O, formatting or table error) may be repaired, and only in `src/ospi_score.py` or `tools/score_final.py`. The human then runs `python3 tools/amend_lock.py --reason "..." --i-am-the-test-custodian`, which rebuilds the lock and is refused unless the new lock differs from the commitment's lock exclusively in those two files (nothing that determines predictions or any registered calculation may change; the amendment cannot be made once scoring has completed). Commit `final_lock_original.json`, `lock_amendment.json` and the new lock, log a decision, rerun the scorer on the SAME commitment, and state the rerun in the paper. A change to any registered calculation (statistics, thresholds, margins, seeds, families) is **not** a tooling repair and is not permitted |
+| Scorer completes | yes | `REVEAL_RECORD.json` written; further scoring runs are refused | none for the registered results. New analyses are exploratory, written to a new labelled directory, and cannot alter the conclusions |
+| Suspected leak of labels to an agent or log | n/a | stop, record a deviation in the risk register, report to the instructor if required; do not "repair" by re-tuning | results keep their registered status; the paper states the incident |
+
+Never permitted: refitting or re-tuning any model after test features were released; changing thresholds, orientations, margins, conditions, seeds, families or interpretation rules after the reveal; selecting among analyses by their outcome; copying labels into the repository; running agents while the vault is mounted.

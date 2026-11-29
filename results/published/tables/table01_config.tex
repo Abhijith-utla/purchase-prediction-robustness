@@ -1,0 +1,13 @@
+% table as used in the report
+\begin{tabular}{@{}llp{3.9in}c@{}}
+\toprule
+PageValues & Model & Selected hyperparameters & Threshold \\
+\midrule
+Without & LR & \raggedright C=0.0657933 & $0.1833$ \\
+Without & RF & \raggedright max\_depth=none, max\_features=sqrt, min\_samples\_leaf=10 & $0.2023$ \\
+Without & XGB & \raggedright colsample\_bytree=0.6, learning\_rate=0.03, max\_depth=3, min\_child\_weight=1, n\_estimators=200 & $0.2227$ \\
+With & LR & \raggedright C=0.0657933 & $0.2485$ \\
+With & RF & \raggedright max\_depth=12, max\_features=0.5, min\_samples\_leaf=10 & $0.3696$ \\
+With & XGB & \raggedright colsample\_bytree=0.6, learning\_rate=0.03, max\_depth=4, min\_child\_weight=1, n\_estimators=500 & $0.3937$ \\
+\bottomrule
+\end{tabular}
