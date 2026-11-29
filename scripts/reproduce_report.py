@@ -10,8 +10,9 @@ This does not retrain any model and does not touch test data.
 import csv, hashlib, json, os, shutil, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "scripts"))
+sys.path[:0] = [os.path.join(ROOT, "scripts"), os.path.join(ROOT, "tools")]
 import report_assets
+import validate_manifest
 
 OUT = os.path.join(ROOT, "outputs", "report")
 PUBLISHED = os.path.join(ROOT, "results", "published")
@@ -53,6 +54,8 @@ def provenance():
     yield ("held-out result files match the scoring record",
            results_ok and reveal["commitment_sha256"] == commit["commitment_sha256"], list(reveal["outputs_sha256"]))
     yield "split manifest matches the split record", sha_file(path("data/splits/split_manifest.csv")) == split["manifest_sha256"], ""
+    yield ("frozen methodological decisions match the lock",
+           validate_manifest.frozen_decisions_sha(63, 92) == lock["decisions_sha256_D0063_D0092"], "")
 
 
 def data_lines(p):

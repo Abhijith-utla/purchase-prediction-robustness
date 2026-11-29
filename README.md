@@ -20,7 +20,7 @@ Tested with Python 3.10.0 on macOS 26.7 (Apple M3). Other systems and Python ver
 
 ```bash
 brew install libomp
-git clone <repository-url>
+git clone https://github.com/Abhijith-utla/purchase-prediction-robustness.git
 cd purchase-prediction-robustness
 python3.10 -m venv .venv
 source .venv/bin/activate
@@ -39,7 +39,7 @@ This saves `data/raw/online_shoppers_intention.csv` after checking its columns, 
 
 ## Reproducing the results
 
-### A. Tables and figures from saved results (about a second, no data needed)
+### A. Tables and figures from saved results (a few seconds, no data needed)
 
 ```bash
 python scripts/reproduce_report.py
@@ -66,7 +66,7 @@ Estimate from the original run (8-core M3, 16 GB): development 22 minutes, predi
 python scripts/run_tests.py
 ```
 
-Tests use synthetic data (about six minutes). One environment check is expected to fail on other machines.
+Tests use synthetic data (four to six minutes). One check of the installed-package record is expected to fail outside the original development environment.
 
 ## Experimental configuration
 

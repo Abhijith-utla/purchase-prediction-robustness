@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run every test file. All tests use synthetic data. Takes about six minutes.
+"""Run every test file. All tests use synthetic data. Takes four to six minutes.
 
   python scripts/run_tests.py
 
